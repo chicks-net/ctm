@@ -103,6 +103,55 @@ release-build:
     done
     ls -l dist/
 
+    # darwin binaries can ship ad-hoc signed when cutting a release on
+    # a Mac; codesign does not exist on the Linux CI runner, so only
+    # Mac hosts get the pointer
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        echo "{{BLUE}}Tip: 'just release-macos-sign' ad-hoc signs the darwin binaries - run it before release-hashes/release-sign.{{NORMAL}}"
+    fi
+
+# ad-hoc codesign the darwin release binaries.  Go's linker ad-hoc
+# signs darwin/arm64 even when cross-compiled from Linux, but darwin/
+# amd64 cross-builds ship unsigned (amd64 tolerates that; arm64 does
+# not) - the linker's gate is NeedCodeSign() = IsDarwin() &&
+# IsARM64(), see
+# https://github.com/golang/go/blob/master/src/cmd/link/internal/ld/lib.go
+# codesign only exists on macOS, so the ubuntu-latest release
+# workflow cannot run this recipe - it exists for cutting a release
+# locally on a Mac.  Run it after release-build and before
+# release-hashes/release-sign: signing rewrites the binaries, which
+# would invalidate hashes and signatures taken beforehand.  The
+# ad-hoc signature is the same one gh applies to downloaded
+# darwin/arm64 extension binaries (codesignBinary in cli/cli:
+# https://github.com/cli/cli/blob/trunk/pkg/cmd/extension/manager.go);
+# gh's --preserve-metadata flags are dropped because Go binaries carry
+# no entitlements or requirements to preserve.  Ad-hoc signing does
+# NOT make macOS show the Local Network prompt (that is issue #34
+# territory - the terminal-app toggle and real-signature workarounds
+# live in the README's macOS note); it only gives darwin/amd64 the
+# exec-level signature darwin/arm64 already ships with.
+[group('Release')]
+release-macos-sign:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ "$(uname -s)" != "Darwin" ]]; then
+        echo "{{RED}}Error: release-macos-sign needs macOS (codesign) - the CI release runner is Linux{{NORMAL}}" >&2
+        exit 1
+    fi
+    cd dist
+    shopt -s nullglob extglob
+    binaries=(ctm-darwin-!(*.sig|*.pem|*.bundle))
+    if [[ "${#binaries[@]}" -eq 0 ]]; then
+        echo "{{RED}}Error: no ctm-darwin-* binaries in dist/, run 'just release-build' first{{NORMAL}}" >&2
+        exit 1
+    fi
+    for binary in "${binaries[@]}"; do
+        echo "{{BLUE}}Ad-hoc signing ${binary}...{{NORMAL}}"
+        codesign --force --sign - "$binary"
+        codesign --verify --verbose=2 "$binary"
+    done
+
 # print base64 sha256 hashes of all release binaries (SLSA provenance subjects)
 [group('Release')]
 release-hashes:

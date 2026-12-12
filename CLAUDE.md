@@ -116,7 +116,11 @@ in the root `justfile` (imported from `.just/gh-process.just` for the
 `release`/`again`/`merge` PR-lifecycle recipes): `release-validate` checks
 the `vN[.N[.N]]` tag format, `release-build` cross-compiles to `dist/` for
 the platforms in `release_platforms` (darwin/freebsd/linux/windows across
-386/amd64/arm/arm64), `release-sign` signs binaries with `cosign` (keyless,
+386/amd64/arm/arm64), `release-macos-sign` ad-hoc codesigns the darwin
+binaries (macOS hosts only - the Linux release CI has no `codesign`;
+for local release cutting, run it before `release-hashes`/`release-sign`
+so hashes cover the signed bytes),
+`release-sign` signs binaries with `cosign` (keyless,
 requires CI OIDC), `release-hashes` prints base64 SHA256 hashes for SLSA
 provenance, `release-upload` attaches binaries/signatures to a GitHub
 release via `gh release upload`, and `release-check` smoke-tests that all
