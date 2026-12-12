@@ -114,8 +114,10 @@ rest belongs to macOS), so workarounds, cheapest first:
   [#34](https://github.com/chicks-net/ctm/issues/34).
 
 One footnote from the Go issue: on macOS 26 (Tahoe) pre-Go-1.24 Go
-binaries (no `LC_UUID`) have been reported killed outright at exec, so
-old Go-built tools stop working rather than just losing the prompt.
+binaries (no `LC_UUID`) have been
+[reported](https://github.com/golang/go/issues/68678#issuecomment-3770767898)
+killed outright at exec, so old Go-built tools stop working rather than
+just losing the prompt.
 
 </details>
 
