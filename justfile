@@ -103,6 +103,13 @@ release-build:
     done
     ls -l dist/
 
+    # darwin binaries can ship ad-hoc signed when cutting a release on
+    # a Mac; codesign does not exist on the Linux CI runner, so only
+    # Mac hosts get the pointer
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+        echo "{{BLUE}}Tip: 'just release-macos-sign' ad-hoc signs the darwin binaries - run it before release-hashes/release-sign.{{NORMAL}}"
+    fi
+
 # ad-hoc codesign the darwin release binaries.  Go's linker ad-hoc
 # signs darwin/arm64 even when cross-compiled from Linux, but darwin/
 # amd64 cross-builds ship unsigned (amd64 tolerates that; arm64 does
@@ -111,8 +118,11 @@ release-build:
 # locally on a Mac.  Run it after release-build and before
 # release-hashes/release-sign: signing rewrites the binaries, which
 # would invalidate hashes and signatures taken beforehand.  The
-# invocation is the same one gh uses to sign downloaded darwin/arm64
-# extension binaries (cli/cli pkg/cmd/extension/manager.go).
+# ad-hoc signature is the same one gh applies to downloaded
+# darwin/arm64 extension binaries (cli/cli
+# pkg/cmd/extension/manager.go); gh's --preserve-metadata flags are
+# dropped because Go binaries carry no entitlements or requirements
+# to preserve.
 [group('Release')]
 release-macos-sign:
     #!/usr/bin/env bash
@@ -131,7 +141,7 @@ release-macos-sign:
     fi
     for binary in "${binaries[@]}"; do
         echo "{{BLUE}}Ad-hoc signing ${binary}...{{NORMAL}}"
-        codesign --force --sign - --preserve-metadata=entitlements,requirements,flags,runtime "$binary"
+        codesign --force --sign - "$binary"
         codesign -dv "$binary" 2>&1 | head -5
     done
 
