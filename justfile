@@ -119,10 +119,14 @@ release-build:
 # release-hashes/release-sign: signing rewrites the binaries, which
 # would invalidate hashes and signatures taken beforehand.  The
 # ad-hoc signature is the same one gh applies to downloaded
-# darwin/arm64 extension binaries (cli/cli
-# pkg/cmd/extension/manager.go); gh's --preserve-metadata flags are
-# dropped because Go binaries carry no entitlements or requirements
-# to preserve.
+# darwin/arm64 extension binaries (codesignBinary in cli/cli:
+# https://github.com/cli/cli/blob/trunk/pkg/cmd/extension/manager.go);
+# gh's --preserve-metadata flags are dropped because Go binaries carry
+# no entitlements or requirements to preserve.  Ad-hoc signing does
+# NOT make macOS show the Local Network prompt (that is issue #34
+# territory - the terminal-app toggle and real-signature workarounds
+# live in the README's macOS note); it only gives darwin/amd64 the
+# exec-level signature darwin/arm64 already ships with.
 [group('Release')]
 release-macos-sign:
     #!/usr/bin/env bash
@@ -142,7 +146,7 @@ release-macos-sign:
     for binary in "${binaries[@]}"; do
         echo "{{BLUE}}Ad-hoc signing ${binary}...{{NORMAL}}"
         codesign --force --sign - "$binary"
-        codesign -dv "$binary" 2>&1 | head -5
+        codesign --verify --verbose=2 "$binary"
     done
 
 # print base64 sha256 hashes of all release binaries (SLSA provenance subjects)
