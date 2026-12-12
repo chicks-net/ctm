@@ -113,7 +113,10 @@ release-build:
 # ad-hoc codesign the darwin release binaries.  Go's linker ad-hoc
 # signs darwin/arm64 even when cross-compiled from Linux, but darwin/
 # amd64 cross-builds ship unsigned (amd64 tolerates that; arm64 does
-# not).  codesign only exists on macOS, so the ubuntu-latest release
+# not) - the linker's gate is NeedCodeSign() = IsDarwin() &&
+# IsARM64(), see
+# https://github.com/golang/go/blob/master/src/cmd/link/internal/ld/lib.go
+# codesign only exists on macOS, so the ubuntu-latest release
 # workflow cannot run this recipe - it exists for cutting a release
 # locally on a Mac.  Run it after release-build and before
 # release-hashes/release-sign: signing rewrites the binaries, which
