@@ -46,21 +46,37 @@ make         # via the Makefile
 ## macOS note: Local Network permission
 
 macOS 15 (Sequoia) and later gate LAN UDP traffic behind the Local
-Network permission, and locally built binaries never get the prompt -
-clock writes just fail with `broken pipe`.  Details and workarounds
-below.
+Network permission, and an ad-hoc signed binary like a locally built
+`ctm` never gets the prompt - clock writes just fail with `broken
+pipe`.  Details and workarounds below.
 
 <details>
 <summary>Details &amp; workarounds</summary>
 
 macOS 15 (Sequoia) and later gate UDP traffic to machines on your local
-network behind the Local Network privacy permission.  The permission is
-granted per *binary*, and Apple-signed system tools are exempt - the rest
-of us have to ask.  A `ctm` you build yourself (`just build` or `make`)
-is only ad-hoc signed (`codesign -dv ./ctm` shows
-`flags=0x20002(adhoc,linker-signed)`), and macOS never even shows the
-"allow local network" prompt for ad-hoc binaries, so writes to a LAN
-clock just fail:
+network behind the Local Network privacy permission.  Apple-signed
+system tools are exempt - the rest of us have to ask.  How the asking
+works depends on where `ctm` runs:
+
+- Run from a terminal app (Terminal, iTerm2, VS Code, ...), `ctm`
+  inherits that app's Local Network grant - or its denial.  The prompt
+  belongs to the terminal app, not to `ctm`, so if it was never shown
+  or was denied, every non-Apple-signed CLI in that terminal fails
+  the same way.
+- Run outside a terminal (launch agent, app bundle), the binary itself
+  is what macOS asks about - and it can only grant permission to
+  binaries it can identify.  The Go linker didn't emit the `LC_UUID`
+  load command macOS uses to track Local Network grants until Go 1.24
+  ([golang/go#68678](https://github.com/golang/go/issues/68678)), so
+  before that a Go binary couldn't hold the grant even after clicking
+  Allow.  Go 1.24+ emits `LC_UUID` by default and this repo builds
+  with Go 1.25+, so that half is handled - check yours with
+  `otool -l ./ctm | grep -A2 LC_UUID`.
+
+A `ctm` you build yourself (`just build` or `make`) is only ad-hoc
+signed (`codesign -dv ./ctm` shows `flags=0x20002(adhoc,linker-signed)`)
+either way, so macOS never even shows the "allow local network" prompt
+for the binary itself, and writes to a LAN clock just fail:
 
 ```ScreenOutput
 ctm: sending status query to 192.168.42.208:7372: write udp ...: write: broken pipe
@@ -76,21 +92,30 @@ clock fine while `./ctm` gets `broken pipe` on every write.  (ICMP
 isn't gated, so `ping` working proves little on its own - pair it with
 `nc -u`.)
 
-This is a long-standing Go toolchain gap on macOS 15+
-([golang/go#70530](https://github.com/golang/go/issues/70530)), not
-something `ctm` can code its way around, so `just build` can't trigger
-the normal prompt.  Workarounds, cheapest first:
+None of this is something `ctm` can code its way around (the Go half
+was [fixed upstream](https://github.com/golang/go/issues/68678), the
+rest belongs to macOS), so workarounds, cheapest first:
 
+- If `ctm` EPIPEs from your terminal, run it once so macOS registers
+  the attempt, then open System Settings -> Privacy & Security ->
+  Local Network and switch on the terminal app you ran it from -
+  Terminal, iTerm2, and VS Code each carry their own toggle.  Retry
+  without `sudo` after flipping it.
 - `sudo ./ctm status 192.168.42.208` - TCC exempts root, no prompt
   needed.  Fine for poking at a clock by hand, lousy for scripts.
 - If you have an Apple Developer ID, sign the binary yourself with
   `codesign --force -s "Developer ID Application: YOUR NAME (TEAMID)" ctm`.
   Real signatures get the standard prompt, which you then click Allow
-  on once.
+  on once - and unlike ad-hoc signatures they also identify `ctm`
+  outside a terminal, in launch agents and app bundles.
 - The Homebrew install doesn't save you either: release binaries aren't
   Developer ID signed yet, and Homebrew's build-from-source fallback
   ad-hoc signs on your machine too.  Follow along in
   [#34](https://github.com/chicks-net/ctm/issues/34).
+
+One footnote from the Go issue: on macOS 26 (Tahoe) pre-Go-1.24 Go
+binaries (no `LC_UUID`) have been reported killed outright at exec, so
+old Go-built tools stop working rather than just losing the prompt.
 
 </details>
 
