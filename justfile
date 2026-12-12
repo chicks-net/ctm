@@ -103,6 +103,38 @@ release-build:
     done
     ls -l dist/
 
+# ad-hoc codesign the darwin release binaries.  Go's linker ad-hoc
+# signs darwin/arm64 even when cross-compiled from Linux, but darwin/
+# amd64 cross-builds ship unsigned (amd64 tolerates that; arm64 does
+# not).  codesign only exists on macOS, so the ubuntu-latest release
+# workflow cannot run this recipe - it exists for cutting a release
+# locally on a Mac.  Run it after release-build and before
+# release-hashes/release-sign: signing rewrites the binaries, which
+# would invalidate hashes and signatures taken beforehand.  The
+# invocation is the same one gh uses to sign downloaded darwin/arm64
+# extension binaries (cli/cli pkg/cmd/extension/manager.go).
+[group('Release')]
+release-macos-sign:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    if [[ "$(uname -s)" != "Darwin" ]]; then
+        echo "{{RED}}Error: release-macos-sign needs macOS (codesign) - the CI release runner is Linux{{NORMAL}}" >&2
+        exit 1
+    fi
+    cd dist
+    shopt -s nullglob extglob
+    binaries=(ctm-darwin-!(*.sig|*.pem|*.bundle))
+    if [[ "${#binaries[@]}" -eq 0 ]]; then
+        echo "{{RED}}Error: no ctm-darwin-* binaries in dist/, run 'just release-build' first{{NORMAL}}" >&2
+        exit 1
+    fi
+    for binary in "${binaries[@]}"; do
+        echo "{{BLUE}}Ad-hoc signing ${binary}...{{NORMAL}}"
+        codesign --force --sign - --preserve-metadata=entitlements,requirements,flags,runtime "$binary"
+        codesign -dv "$binary" 2>&1 | head -5
+    done
+
 # print base64 sha256 hashes of all release binaries (SLSA provenance subjects)
 [group('Release')]
 release-hashes:
