@@ -1,12 +1,12 @@
 <!-- markdownlint-disable MD033 -->
 # ctm = Control Time Machines
 
-Golang/codecov: 
+Golang/CodeCov:
 [![Go Reference](https://pkg.go.dev/badge/github.com/chicks-net/ctm.svg)](https://pkg.go.dev/github.com/chicks-net/ctm)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go#hardware)
-[![codecov](https://codecov.io/gh/chicks-net/ctm/graph/badge.svg)](https://codecov.io/gh/chicks-net/ctm)
+[![CodeCov](https://codecov.io/gh/chicks-net/ctm/graph/badge.svg)](https://codecov.io/gh/chicks-net/ctm)
 
-Github:
+GitHub:
 [![GitHub release](https://img.shields.io/github/v/release/chicks-net/ctm)](https://github.com/chicks-net/ctm/releases/latest)
 [![License: GPL-2.0](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
 
